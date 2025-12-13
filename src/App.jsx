@@ -12,7 +12,6 @@ import UseCases from './components/sections/UseCases.jsx';
 import Solution from './components/sections/Solution.jsx';
 import Architecture from './components/sections/Architecture.jsx';
 import DustbinLogin from './components/auth/DustbinLogin.jsx';
-
 import AdminDashboard from './components/dashboard/AdminDashboard';
 
 function App() {
@@ -20,10 +19,9 @@ function App() {
     const [isAuthenticated, setIsAuthenticated] = useState(false);
     const [userRole, setUserRole] = useState(null); // 'user' | 'admin'
     const [userData, setUserData] = useState(null);
-    const [showLogin, setShowLogin] = useState(true); // Always show login initially if not auth
+    const [showLogin, setShowLogin] = useState(true);
 
     useEffect(() => {
-        // Simulate initialization
         const timer = setTimeout(() => setLoading(false), 2500);
         return () => clearTimeout(timer);
     }, []);
@@ -39,17 +37,18 @@ function App() {
         <>
             {loading && <Preloader />}
 
-            {/* Login is always mounted but visibility controlled by state/auth */}
+            {/* Smart Bin Login */}
             <DustbinLogin
                 isOpen={showLogin || !isAuthenticated}
                 onClose={() => { if (isAuthenticated) setShowLogin(false); }}
                 onLogin={handleLogin}
-                isLocked={!isAuthenticated} // New prop to prevent closing without login
+                isLocked={!isAuthenticated}
+                title="Smart Bin"
             />
 
-            {/* Main Site - Only visible when authenticated */}
+            {/* Main Site */}
             {isAuthenticated && (
-                <div className="min-h-screen bg-transparent text-white font-sans selection:bg-teal-500/30">
+                <div className="min-h-screen bg-transparent text-white font-sans">
                     <ParticlesBackground />
                     <Navbar onLoginClick={() => setShowLogin(true)} />
 
@@ -72,12 +71,16 @@ function App() {
 
                     <Footer />
 
+                    {/* Floating Smart Bin Button */}
                     <button
                         onClick={() => setShowLogin(true)}
-                        className="fixed bottom-8 right-8 z-40 p-4 rounded-full bg-teal-500 text-white shadow-lg hover:scale-110 transition-transform hover:shadow-teal-500/50"
-                        title="Open Login"
+                        className="fixed bottom-8 right-8 z-40 flex items-center gap-2 
+                                   px-5 py-4 rounded-full bg-teal-500 text-white 
+                                   shadow-lg hover:scale-110 transition-transform"
+                        title="Open Smart Bin Login"
                     >
                         <span className="text-xl">🗑️</span>
+                        <span className="font-semibold">Smart Bin</span>
                     </button>
                 </div>
             )}
