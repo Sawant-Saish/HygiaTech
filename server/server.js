@@ -5,21 +5,43 @@ const cors = require('cors');
 const Locality = require('./models/Locality');
 const User = require('./models/User');
 const Transaction = require('./models/Transaction');
+require("dotenv").config();
+
 
 const app = express();
 app.use(cors());
 app.use(express.json());
 
 // Connect to MongoDB
+console.log('⏳ Attempting to connect to MongoDB...', process.env.MONGO_URI.replace(/:([^:@]{1,})@/, ':****@')); // Hide password
+
+const mongoose = require("mongoose");
+
 mongoose.connect(process.env.MONGO_URI, {
     useNewUrlParser: true,
-    useUnifiedTopology: true,
-}).then(async () => {
-    console.log('✅ MongoDB Connected to Atlas');
-    // Ensure Indexes
-    await User.init();
-    await Transaction.init();
-}).catch(err => console.error('❌ MongoDB Connection Error:', err));
+    useUnifiedTopology: true
+})
+    .then(() => console.log("MongoDB Connected"))
+    .catch(err => console.error(err));
+
+    .then(async () => {
+        console.log('✅ MongoDB Connected to Atlas');
+        // Ensure Indexes
+        try {
+            await User.init();
+            await Transaction.init();
+            console.log('✅ Indexes Ensured');
+        } catch (idxErr) {
+            console.error('⚠️ Index Error:', idxErr.message);
+        }
+    })
+    .catch(err => {
+        console.error('❌ MongoDB Connection Error Details:');
+        console.error(`   Name: ${err.name}`);
+        console.error(`   Message: ${err.message}`);
+        console.error(`   Code: ${err.code}`);
+        console.error('❌ PLEASE CHECK YOUR INTERNET CONNECTION AND IP ALLOWLIST (0.0.0.0/0)');
+    });
 
 // Routes
 
@@ -48,34 +70,11 @@ app.post('/api/login', async (req, res) => {
         let user = await User.findOne({ name, locality });
 
         if (!user) {
-            // Register New User
-            // Generate format: BIN-[First2Letters]-[Random4Digits]
-            const locPrefix = locality.substring(0, 2).toUpperCase();
-            const rand = Math.floor(1000 + Math.random() * 9000);
-            const generatedId = `BIN-${locPrefix}-${rand}`;
-
-            user = new User({
-                name,
-                locality,
-                binId: generatedId,
-                role: 'user',
-                walletId: require('crypto').randomUUID()
-            });
-            await user.save();
-
-            // Welcome Bonus
-            await Transaction.create({
-                userId: user.binId,
-                type: 'BONUS',
-                points: 50,
-                description: 'Welcome Bonus - HygiaTech Family'
-            });
-            user.carbonPoints = 50;
-            await user.save();
-        } else {
-            user.lastLogin = new Date();
-            await user.save();
+            return res.status(404).json({ message: "User not found. Please register first." });
         }
+
+        user.lastLogin = new Date();
+        await user.save();
 
         res.json(user);
     } catch (err) {
@@ -83,6 +82,48 @@ app.post('/api/login', async (req, res) => {
         res.status(500).json({ message: err.message });
     }
 });
+
+// 2.5 REGISTER (New User)
+app.post('/api/register', async (req, res) => {
+    try {
+        const { name, locality } = req.body;
+
+        let user = await User.findOne({ name, locality });
+        if (user) {
+            return res.status(409).json({ message: "User already exists. Please login." });
+        }
+
+        // Generate format: BIN-[First2Letters]-[Random4Digits]
+        const locPrefix = locality.substring(0, 2).toUpperCase();
+        const rand = Math.floor(1000 + Math.random() * 9000);
+        const generatedId = `BIN-${locPrefix}-${rand}`;
+
+        user = new User({
+            name,
+            locality,
+            binId: generatedId,
+            role: 'user',
+            walletId: require('crypto').randomUUID()
+        });
+        await user.save();
+
+        // Welcome Bonus
+        await Transaction.create({
+            userId: user.binId,
+            type: 'BONUS',
+            points: 50,
+            description: 'Welcome Bonus - HygiaTech Family'
+        });
+        user.carbonPoints = 50;
+        await user.save();
+
+        res.status(201).json(user);
+    } catch (err) {
+        console.error("Register Error", err);
+        res.status(500).json({ message: err.message });
+    }
+});
+
 
 // 3. COLLECTION (Admin Trigger -> Earn Points -> Create Audit Log)
 app.post('/api/collect/:id', async (req, res) => {

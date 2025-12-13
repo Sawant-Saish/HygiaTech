@@ -23,27 +23,56 @@ export default function DustbinLogin({ isOpen, onClose, onLogin, isLocked }) {
         return `BIN-${code}-${num}`;
     };
 
-    const handleSubmit = (e) => {
+    const [error, setError] = useState('');
+    const [isLoading, setIsLoading] = useState(false);
+    const [isRegistering, setIsRegistering] = useState(false);
+
+    const handleSubmit = async (e) => {
         e.preventDefault();
+        setError('');
+        setIsLoading(true);
 
-        if (role === 'user') {
-            const newId = generateBinId(formData.locality);
-            setGeneratedId(newId);
+        try {
+            const payload = {
+                name: formData.name,
+                locality: formData.locality,
+                role: role,
+                secretCode: role === 'admin' ? formData.secret : undefined
+            };
+
+            const endpoint = isRegistering ? 'http://localhost:5000/api/register' : 'http://localhost:5000/api/login';
+
+            const res = await fetch(endpoint, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+
+            const data = await res.json();
+
+            if (!res.ok) {
+                throw new Error(data.message || 'Login failed');
+            }
+
+            // Success
+            setStep('success');
+            if (role === 'user') {
+                setGeneratedId(data.binId); // Use ID from server
+            }
+
+            setTimeout(() => {
+                onLogin(role, data);
+                setStep('lid');
+                setFormData({ name: '', locality: '', secret: '' });
+                setRole(null);
+                setIsLoading(false);
+            }, 2000);
+
+        } catch (err) {
+            console.error("Login Error:", err);
+            setError(err.message);
+            setIsLoading(false);
         }
-
-        if (role === 'admin' && formData.secret !== 'admin123') {
-            alert("Invalid Admin Code! (Try: admin123)");
-            return;
-        }
-
-        setStep('success');
-        setTimeout(() => {
-            const userData = role === 'user' ? { ...formData, id: generatedId || generateBinId(formData.locality) } : { name: 'Admin', role: 'admin' };
-            onLogin(role, userData);
-            setStep('lid');
-            setFormData({ name: '', locality: '', secret: '' });
-            setRole(null);
-        }, 2500);
     };
 
     if (!isOpen) return null;
@@ -130,11 +159,17 @@ export default function DustbinLogin({ isOpen, onClose, onLogin, isLocked }) {
                             className="bg-dark border border-white/10 rounded-2xl p-8 shadow-2xl"
                         >
                             <h3 className="text-2xl font-bold font-display text-white mb-2 text-center">
-                                {role === 'admin' ? 'Admin Access' : 'Resident Login'}
+                                {role === 'admin' ? 'Admin Access' : (isRegistering ? 'New Resident Registration' : 'Resident Login')}
                             </h3>
                             <p className="text-gray-400 text-sm text-center mb-6">
-                                {role === 'admin' ? 'Enter verification code' : 'Register your bin to start'}
+                                {role === 'admin' ? 'Enter verification code' : (isRegistering ? 'Create your Bin ID to stat' : 'Enter details to access bin')}
                             </p>
+
+                            {error && (
+                                <div className="mb-4 p-3 bg-red-500/20 border border-red-500/50 rounded-lg text-red-200 text-sm">
+                                    {error}
+                                </div>
+                            )}
 
                             <form onSubmit={handleSubmit} className="space-y-4">
                                 {role === 'user' ? (
@@ -172,10 +207,26 @@ export default function DustbinLogin({ isOpen, onClose, onLogin, isLocked }) {
                                     </div>
                                 )}
 
-                                <button type="submit" className={`w-full py-3 rounded-lg text-white font-bold flex items-center justify-center gap-2 transition-colors ${role === 'admin' ? 'bg-violet-600 hover:bg-violet-500' : 'bg-teal-500 hover:bg-teal-400'}`}>
-                                    <span>{role === 'admin' ? 'Verify & Login' : 'Generate ID & Login'}</span>
-                                    <ArrowRight className="w-4 h-4" />
+                                <button type="submit" disabled={isLoading} className={`w-full py-3 rounded-lg text-white font-bold flex items-center justify-center gap-2 transition-colors ${role === 'admin' ? 'bg-violet-600 hover:bg-violet-500' : 'bg-teal-500 hover:bg-teal-400'} ${isLoading ? 'opacity-70 cursor-not-allowed' : ''}`}>
+                                    {isLoading ? (
+                                        <span>Processing...</span>
+                                    ) : (
+                                        <>
+                                            <span>{role === 'admin' ? 'Verify & Login' : (isRegistering ? 'Register & Generate ID' : 'Login')}</span>
+                                            <ArrowRight className="w-4 h-4" />
+                                        </>
+                                    )}
                                 </button>
+
+                                {role === 'user' && (
+                                    <button
+                                        type="button"
+                                        onClick={() => { setIsRegistering(!isRegistering); setError(''); }}
+                                        className="w-full text-xs text-teal-400 hover:text-teal-300 underline mt-2"
+                                    >
+                                        {isRegistering ? "Already have an account? Login" : "Don't have a Bin ID? Register"}
+                                    </button>
+                                )}
                             </form>
                             <button onClick={() => setStep('role')} className="w-full mt-4 text-sm text-gray-500 hover:text-white">
                                 ← Back to Role Selection
