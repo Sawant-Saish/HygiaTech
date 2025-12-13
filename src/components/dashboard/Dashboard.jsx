@@ -36,10 +36,10 @@ const StatCard = ({ icon: Icon, label, value, unit, color, onClick }) => (
     </motion.div>
 );
 
-export default function Dashboard() {
+export default function Dashboard({ user }) {
     const [data, setData] = useState(generateInitialData());
     const [padCount, setPadCount] = useState(23);
-    const [points, setPoints] = useState(125);
+    const [points, setPoints] = useState(user?.carbonPoints || 0);
     const [lidOpen, setLidOpen] = useState(false);
     const [showWallet, setShowWallet] = useState(false);
 
@@ -60,13 +60,39 @@ export default function Dashboard() {
         return () => clearInterval(interval);
     }, []);
 
-    const handleSimulateDisposal = () => {
+    const handleSimulateDisposal = async () => {
         setLidOpen(true);
-        setTimeout(() => {
-            setPadCount(p => p + 1);
-            setPoints(p => p + 5); // Base points
+
+        try {
+            if (!user?._id) {
+                // Mock behavior if no user (e.g. demo mode)
+                setTimeout(() => {
+                    setPadCount(p => p + 1);
+                    setPoints(p => p + 5);
+                    setLidOpen(false);
+                }, 3000);
+                return;
+            }
+
+            const res = await fetch('/api/dispose', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId: user._id })
+            });
+            const json = await res.json();
+
+            setTimeout(() => {
+                if (json.success) {
+                    setPoints(json.newTotal);
+                    setPadCount(p => p + 1);
+                }
+                setLidOpen(false);
+            }, 3000); // Keep the 3s animation delay for effect
+
+        } catch (err) {
+            console.error("Disposal Error", err);
             setLidOpen(false);
-        }, 3000);
+        }
     };
 
     const currentStatus = data[data.length - 1];
@@ -79,7 +105,7 @@ export default function Dashboard() {
                 <div className="flex flex-col md:flex-row justify-between items-end mb-12">
                     <div>
                         <h2 className="text-3xl md:text-5xl font-bold font-display mb-2">Live <span className="text-teal-400">Dashboard</span></h2>
-                        <p className="text-gray-400 text-sm font-mono">BIN-ID: 1SI-BLOCK-A-01 • UPTIME: 14D 2H</p>
+                        <p className="text-gray-400 text-sm font-mono">BIN-ID: {user?.binId || '1SI-BLOCK-A-01'} • UPTIME: 14D 2H</p>
                     </div>
                 </div>
 

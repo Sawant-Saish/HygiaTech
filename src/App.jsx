@@ -63,7 +63,7 @@ function App() {
                                 <Solution />
                                 <Architecture />
                                 <TechStack />
-                                <Dashboard />
+                                <Dashboard user={userData} />
                                 <UseCases />
                                 <TeamGrid />
                             </>

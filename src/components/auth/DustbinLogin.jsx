@@ -40,7 +40,7 @@ export default function DustbinLogin({ isOpen, onClose, onLogin, isLocked }) {
                 secretCode: role === 'admin' ? formData.secret : undefined
             };
 
-            const endpoint = isRegistering ? 'http://localhost:5000/api/register' : 'http://localhost:5000/api/login';
+            const endpoint = isRegistering ? '/api/register' : '/api/login';
 
             const res = await fetch(endpoint, {
                 method: 'POST',

@@ -5,16 +5,24 @@ import { MapPin, Users, Trash2, TrendingUp, AlertTriangle, Truck } from 'lucide-
 
 export default function AdminDashboard() {
     const [societyData, setSocietyData] = useState([]);
+    const [users, setUsers] = useState([]);
     const [loading, setLoading] = useState(true);
 
     // Poll for updates every 5 seconds or after action
     const fetchData = async () => {
         try {
             // Fallback to localhost:5000 if not defined
-            const res = await fetch('http://localhost:5000/api/localities');
+            const res = await fetch('/api/localities');
             if (!res.ok) throw new Error("API Connection Failed");
 
             const data = await res.json();
+
+            // Fetch Users
+            const userRes = await fetch('/api/users');
+            if (userRes.ok) {
+                const userJson = await userRes.json();
+                setUsers(userJson);
+            }
 
             // Map DB keys to UI expected keys (visual transformation)
             const mapped = data.map(d => ({
@@ -40,7 +48,7 @@ export default function AdminDashboard() {
 
     const handleCollect = async (id) => {
         try {
-            const res = await fetch(`http://localhost:5000/api/collect/${id}`, { method: 'POST' });
+            const res = await fetch(`/api/collect/${id}`, { method: 'POST' });
             const json = await res.json();
 
             if (json.success) {
@@ -118,58 +126,99 @@ export default function AdminDashboard() {
                         </div>
                     </div>
 
-                    {/* List */}
-                    <div className="col-span-1 p-8 rounded-3xl bg-white/5 border border-white/10 overflow-y-auto max-h-[500px]">
-                        <h3 className="text-xl font-bold mb-6 flex justify-between items-center">
-                            Live Status
-                            <button onClick={fetchData} className="text-xs text-teal-400 hover:underline">Refresh</button>
+                    {/* Users List (New) */}
+                    <div className="col-span-1 lg:col-span-3 p-8 rounded-3xl bg-white/5 border border-white/10 overflow-hidden">
+                        <h3 className="text-xl font-bold mb-6 flex items-center gap-2">
+                            <Users className="w-5 h-5 text-teal-400" />
+                            Registered Residents
                         </h3>
-                        <div className="space-y-4">
-                            {societyData.map((s, i) => (
-                                <div key={i} className="p-4 rounded-xl bg-black/20 hover:bg-white/5 transition-colors border border-transparent hover:border-white/10 group">
-                                    <div className="flex items-center justify-between mb-2">
-                                        <div>
-                                            <h4 className="font-bold text-white">{s.name}</h4>
-                                            <p className="text-xs text-gray-500">{s.activeBins} Active Bins</p>
-                                        </div>
-                                        <div className="text-right">
-                                            <div className="flex items-end flex-col">
-                                                <span className={`text-xs font-bold px-2 py-1 rounded-full mb-1 ${s.status === 'Optimal' ? 'bg-green-500/20 text-green-400' :
+                        <div className="overflow-x-auto">
+                            <table className="w-full text-left border-collapse">
+                                <thead>
+                                    <tr className="text-gray-400 border-b border-gray-700 text-sm uppercase tracking-wider">
+                                        <th className="p-4 rounded-tl-xl bg-black/20">Name</th>
+                                        <th className="p-4 bg-black/20">Bin ID</th>
+                                        <th className="p-4 bg-black/20">Locality</th>
+                                        <th className="p-4 rounded-tr-xl bg-black/20 text-right">Carbon Pts</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="text-sm">
+                                    {users.length === 0 ? (
+                                        <tr>
+                                            <td colSpan="4" className="p-8 text-center text-gray-500">No users registered yet.</td>
+                                        </tr>
+                                    ) : (
+                                        users.map((u, i) => (
+                                            <tr key={u._id} className="border-b border-gray-800 hover:bg-white/5 transition-colors">
+                                                <td className="p-4 font-medium">{u.name}</td>
+                                                <td className="p-4 font-mono text-xs text-violet-300">{u.binId}</td>
+                                                <td className="p-4 text-gray-400">{u.locality}</td>
+                                                <td className="p-4 text-right font-bold text-teal-400">{u.carbonPoints}</td>
+                                            </tr>
+                                        ))
+                                    )}
+                                </tbody>
+                            </table>
+                        </div>
+                    </div>
+
+                    {/* List */}
+                    <div className="col-span-1 lg:col-span-3 grid grid-cols-1 md:grid-cols-2 gap-6">
+                        {/* Breakdown moved here or kept as separate check? 
+                            Keeping original "List" but full width for better visibility based on request "in locality show bin no and name"
+                        */}
+                        <div className="col-span-2 p-8 rounded-3xl bg-white/5 border border-white/10 overflow-y-auto max-h-[500px]">
+                            <h3 className="text-xl font-bold mb-6 flex justify-between items-center">
+                                Live Status
+                                <button onClick={fetchData} className="text-xs text-teal-400 hover:underline">Refresh</button>
+                            </h3>
+                            <div className="space-y-4">
+                                {societyData.map((s, i) => (
+                                    <div key={i} className="p-4 rounded-xl bg-black/20 hover:bg-white/5 transition-colors border border-transparent hover:border-white/10 group">
+                                        <div className="flex items-center justify-between mb-2">
+                                            <div>
+                                                <h4 className="font-bold text-white">{s.name}</h4>
+                                                <p className="text-xs text-gray-500">{s.activeBins} Active Bins</p>
+                                            </div>
+                                            <div className="text-right">
+                                                <div className="flex items-end flex-col">
+                                                    <span className={`text-xs font-bold px-2 py-1 rounded-full mb-1 ${s.status === 'Optimal' ? 'bg-green-500/20 text-green-400' :
                                                         s.status === 'Warning' ? 'bg-yellow-500/20 text-yellow-400' : 'bg-red-500/20 text-red-400'
-                                                    }`}>
-                                                    {s.status}
-                                                </span>
-                                                <span className="text-xs text-gray-400">{s.totalPoints.toLocaleString()} Pts</span>
+                                                        }`}>
+                                                        {s.status}
+                                                    </span>
+                                                    <span className="text-xs text-gray-400">{s.totalPoints.toLocaleString()} Pts</span>
+                                                </div>
                                             </div>
                                         </div>
-                                    </div>
 
-                                    {/* Fill Bar */}
-                                    <div className="w-full bg-gray-800 rounded-full h-2 mb-3">
-                                        <div
-                                            className={`h-2 rounded-full transition-all duration-1000 ${s.currentFill > 80 ? 'bg-red-500' : 'bg-teal-500'}`}
-                                            style={{ width: `${s.currentFill}%` }}
-                                        ></div>
-                                    </div>
+                                        {/* Fill Bar */}
+                                        <div className="w-full bg-gray-800 rounded-full h-2 mb-3">
+                                            <div
+                                                className={`h-2 rounded-full transition-all duration-1000 ${s.currentFill > 80 ? 'bg-red-500' : 'bg-teal-500'}`}
+                                                style={{ width: `${s.currentFill}%` }}
+                                            ></div>
+                                        </div>
 
-                                    <div className="flex justify-between items-center">
-                                        <span className="text-xs text-gray-500">Fill: {Math.round(s.currentFill)}%</span>
-                                        <button
-                                            onClick={() => handleCollect(s._id)}
-                                            className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold flex items-center gap-1 opacity-100 transition-opacity"
-                                            title="Collect Waste & Convert to Points"
-                                        >
-                                            <Truck className="w-3 h-3" /> Collect
-                                        </button>
+                                        <div className="flex justify-between items-center">
+                                            <span className="text-xs text-gray-500">Fill: {Math.round(s.currentFill)}%</span>
+                                            <button
+                                                onClick={() => handleCollect(s._id)}
+                                                className="px-3 py-1.5 rounded-lg bg-violet-600 hover:bg-violet-500 text-white text-xs font-bold flex items-center gap-1 opacity-100 transition-opacity"
+                                                title="Collect Waste & Convert to Points"
+                                            >
+                                                <Truck className="w-3 h-3" /> Collect
+                                            </button>
+                                        </div>
                                     </div>
-                                </div>
-                            ))}
-                            {societyData.length === 0 && !loading && (
-                                <div className="py-8 text-center text-gray-500">
-                                    <p>Connecting to Backend...</p>
-                                    <p className="text-xs mt-2 opacity-50">(Is MongoDB running?)</p>
-                                </div>
-                            )}
+                                ))}
+                                {societyData.length === 0 && !loading && (
+                                    <div className="py-8 text-center text-gray-500">
+                                        <p>Connecting to Backend...</p>
+                                        <p className="text-xs mt-2 opacity-50">(Is MongoDB running?)</p>
+                                    </div>
+                                )}
+                            </div>
                         </div>
                     </div>
                 </div>
